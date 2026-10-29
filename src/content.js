@@ -28,6 +28,27 @@
     return;
   }
 
+  // Universal page-level interceptor injection fallback for browsers
+  // that do not support manifest-level "world": "MAIN" (e.g. earlier Firefox versions)
+  function ensurePageInterceptorInjected() {
+    if (window.__LEETCODE_BACKUP_INTERCEPTOR_LOADED__) return;
+    try {
+      const getUrl = (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.runtime)
+        ? BrowserAdapter.runtime.getURL
+        : (typeof chrome !== 'undefined' && chrome.runtime ? chrome.runtime.getURL : null);
+      if (getUrl) {
+        const script = document.createElement('script');
+        script.src = getUrl('src/interceptor.js');
+        script.async = false;
+        script.onload = function () {
+          this.remove();
+        };
+        (document.head || document.documentElement).appendChild(script);
+      }
+    } catch (_) {}
+  }
+  ensurePageInterceptorInjected();
+
   const contestGuard = window.ContestGuard || globalThis.ContestGuard;
   const SubmissionReaderClass = window.SubmissionReader || globalThis.SubmissionReader;
   const LocalQueueClass = window.LocalQueue || globalThis.LocalQueue;
@@ -266,8 +287,12 @@
   // ==========================================
 
   function isExtensionValid() {
+    if (typeof BrowserAdapter !== 'undefined') {
+      return BrowserAdapter.isContextValid();
+    }
     try {
-      return typeof chrome !== 'undefined' && Boolean(chrome.runtime && chrome.runtime.id);
+      const api = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+      return Boolean(api && api.runtime && api.runtime.id);
     } catch (e) {
       return false;
     }
@@ -303,7 +328,10 @@
       };
     }
     try {
-      const data = await chrome.storage.local.get('leetcode_backup_settings');
+      const storage = (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.storage)
+        ? BrowserAdapter.storage
+        : (typeof chrome !== 'undefined' ? chrome.storage.local : null);
+      const data = storage ? await storage.get('leetcode_backup_settings') : {};
       return data['leetcode_backup_settings'] || {
         githubToken: '',
         repoOwner: '',
@@ -495,35 +523,41 @@
       try {
         await localQueue.updateStatus(queuedItem.submissionId, 'syncing');
 
-        const response = await new Promise((resolve, reject) => {
-          const send = (retries = 2) => {
-            try {
-              chrome.runtime.sendMessage({
-                type: 'UPLOAD_SUBMISSION',
-                item: queuedItem
-              }, (res) => {
-                const err = chrome.runtime.lastError;
-                if (err) {
-                  if (retries > 0 && err.message && err.message.includes('Could not establish connection')) {
+        const response = (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.runtime)
+          ? await BrowserAdapter.runtime.sendMessage({
+              type: 'UPLOAD_SUBMISSION',
+              item: queuedItem
+            }, { retries: 2, retryDelay: 350 })
+          : await new Promise((resolve, reject) => {
+              const send = (retries = 2) => {
+                try {
+                  const api = typeof browser !== 'undefined' ? browser : chrome;
+                  api.runtime.sendMessage({
+                    type: 'UPLOAD_SUBMISSION',
+                    item: queuedItem
+                  }, (res) => {
+                    const err = api.runtime.lastError;
+                    if (err) {
+                      if (retries > 0 && err.message && err.message.includes('Could not establish connection')) {
+                        setTimeout(() => send(retries - 1), 350);
+                        return;
+                      }
+                      return reject(new Error(err.message));
+                    }
+                    resolve(res);
+                  });
+                } catch (sendErr) {
+                  if (retries > 0 && sendErr.message && sendErr.message.includes('Extension context invalidated')) {
+                    reject(sendErr);
+                  } else if (retries > 0) {
                     setTimeout(() => send(retries - 1), 350);
-                    return;
+                  } else {
+                    reject(sendErr);
                   }
-                  return reject(new Error(err.message));
                 }
-                resolve(res);
-              });
-            } catch (sendErr) {
-              if (retries > 0 && sendErr.message && sendErr.message.includes('Extension context invalidated')) {
-                reject(sendErr);
-              } else if (retries > 0) {
-                setTimeout(() => send(retries - 1), 350);
-              } else {
-                reject(sendErr);
-              }
-            }
-          };
-          send();
-        });
+              };
+              send();
+            });
 
         if (response && response.success) {
           await localQueue.updateStatus(queuedItem.submissionId, 'synced');

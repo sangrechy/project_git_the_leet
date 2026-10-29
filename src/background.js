@@ -1,17 +1,22 @@
 /**
- * Background Service Worker for LeetCode to GitHub Backup Extension
+ * Background Service Worker / Event Page for LeetCode to GitHub Backup Extension
  *
- * Runs in the extension background service worker context.
+ * Runs in:
+ * - Service Worker context on Chromium (Chrome, Brave, Edge)
+ * - Event Page context on Gecko (Firefox)
+ *
  * Possesses host permissions to communicate with api.github.com
  * without being restricted by web page CORS or CSP.
  */
 
-/* global importScripts, chrome, GitHubUploader, LocalQueue */
+/* global importScripts, chrome, browser, BrowserAdapter, GitHubUploader, LocalQueue */
 
-try {
-  importScripts('github-uploader.js', 'queue.js');
-} catch (e) {
-  console.error('[LeetCode-Backup Service Worker] Failed to importScripts:', e);
+if (typeof importScripts === 'function') {
+  try {
+    importScripts('platform/browser-adapter.js', 'github-uploader.js', 'queue.js');
+  } catch (e) {
+    console.error('[LeetCode-Backup Background] Failed to importScripts:', e);
+  }
 }
 
 const localQueue = new LocalQueue();
@@ -20,7 +25,18 @@ const localQueue = new LocalQueue();
 let uploadChain = Promise.resolve();
 let isProcessingQueue = false;
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+const runtimeApi = (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.runtime)
+  ? BrowserAdapter.runtime
+  : {
+      onMessage: (cb) => {
+        const api = typeof browser !== 'undefined' ? browser : chrome;
+        if (api && api.runtime && api.runtime.onMessage) {
+          api.runtime.onMessage.addListener(cb);
+        }
+      }
+    };
+
+runtimeApi.onMessage((message, sender, sendResponse) => {
   if (!message || !message.type) return false;
 
   if (message.type === 'UPLOAD_SUBMISSION') {
@@ -83,7 +99,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
  * Retrieves configured GitHub settings from Chrome extension storage
  */
 async function getStoredSettings() {
-  const data = await chrome.storage.local.get('leetcode_backup_settings');
+  if (typeof BrowserAdapter !== 'undefined') {
+    const data = await BrowserAdapter.storage.get('leetcode_backup_settings');
+    return data['leetcode_backup_settings'] || {};
+  }
+  const api = typeof browser !== 'undefined' ? browser : chrome;
+  const data = await api.storage.local.get('leetcode_backup_settings');
   return data['leetcode_backup_settings'] || {};
 }
 

@@ -51,6 +51,18 @@
       this.domain = this._detectDomain();
       this.graphqlUrl = `https://${this.domain}/graphql/`;
       this.apiBaseUrl = `https://${this.domain}`;
+      this.storage = (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.storage)
+        ? BrowserAdapter.storage
+        : {
+            get: async (k) => {
+              const api = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+              return api && api.storage ? await api.storage.local.get(k) : {};
+            },
+            set: async (v) => {
+              const api = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+              if (api && api.storage) await api.storage.local.set(v);
+            }
+          };
     }
 
     /**
@@ -199,9 +211,7 @@
         if (Array.isArray(list)) {
           const allItem = list.find(item => (item.difficulty || '').toLowerCase() === 'all');
           if (allItem && typeof allItem.count === 'number' && allItem.count > 0) {
-            if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-              await chrome.storage.local.set({ leetcode_total_questions: allItem.count });
-            }
+            await this.storage.set({ leetcode_total_questions: allItem.count });
             return allItem.count;
           }
         }
@@ -244,8 +254,8 @@
         }
 
         // Fallback: check stored username if available
-        if (!username && typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-          const stored = await chrome.storage.local.get('leetcode_username');
+        if (!username) {
+          const stored = await this.storage.get('leetcode_username');
           if (stored?.leetcode_username) {
             username = stored.leetcode_username;
           }
@@ -308,13 +318,11 @@
                 timestamp: Date.now()
               };
 
-              if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                await chrome.storage.local.set({
-                  leetcode_graphql_stats: result,
-                  leetcode_total_questions: totalAvailable,
-                  leetcode_username: username
-                });
-              }
+              await this.storage.set({
+                leetcode_graphql_stats: result,
+                leetcode_total_questions: totalAvailable,
+                leetcode_username: username
+              });
 
               return result;
             }
@@ -371,13 +379,11 @@
                 timestamp: Date.now()
               };
 
-              if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                await chrome.storage.local.set({
-                  leetcode_graphql_stats: result,
-                  leetcode_total_questions: totalAvailable,
-                  leetcode_username: username
-                });
-              }
+              await this.storage.set({
+                leetcode_graphql_stats: result,
+                leetcode_total_questions: totalAvailable,
+                leetcode_username: username
+              });
 
               return result;
             }

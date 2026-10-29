@@ -21,7 +21,12 @@
 
   class SettingsManager {
     constructor() {
-      this.storage = chrome.storage.local;
+      if (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.storage) {
+        this.storage = BrowserAdapter.storage;
+      } else {
+        const api = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+        this.storage = api && api.storage ? api.storage.local : null;
+      }
     }
 
     /**

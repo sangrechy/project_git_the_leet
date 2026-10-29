@@ -18,12 +18,21 @@
 
   class LocalQueue {
     constructor() {
-      this.storage = typeof chrome !== 'undefined' && chrome.storage ? chrome.storage.local : null;
+      if (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.storage) {
+        this.storage = BrowserAdapter.storage;
+      } else {
+        const api = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+        this.storage = api && api.storage ? api.storage.local : null;
+      }
     }
 
     _isContextValid() {
+      if (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.isContextValid) {
+        return BrowserAdapter.isContextValid();
+      }
       try {
-        return typeof chrome !== 'undefined' && Boolean(chrome.runtime && chrome.runtime.id);
+        const api = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+        return Boolean(api && api.runtime && api.runtime.id);
       } catch (e) {
         return false;
       }

@@ -148,7 +148,10 @@
   async function updateLastSyncUI() {
     if (!lastSyncTimeEl) return;
     try {
-      const data = await chrome.storage.local.get('leetcode_backup_last_sync');
+      const storage = (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.storage)
+        ? BrowserAdapter.storage
+        : (typeof chrome !== 'undefined' ? chrome.storage.local : null);
+      const data = storage ? await storage.get('leetcode_backup_last_sync') : {};
       let ts = data?.leetcode_backup_last_sync;
 
       if (!ts) {
@@ -167,7 +170,12 @@
 
   async function setLastSyncTimestamp(ts = Date.now()) {
     try {
-      await chrome.storage.local.set({ leetcode_backup_last_sync: ts });
+      const storage = (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.storage)
+        ? BrowserAdapter.storage
+        : (typeof chrome !== 'undefined' ? chrome.storage.local : null);
+      if (storage) {
+        await storage.set({ leetcode_backup_last_sync: ts });
+      }
     } catch (e) {}
     await updateLastSyncUI();
   }
@@ -354,7 +362,9 @@
       el.addEventListener('click', () => {
         const url = item.problemUrl || (item.problemSlug ? `https://leetcode.com/problems/${item.problemSlug}/` : null);
         if (url) {
-          if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
+          if (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.tabs) {
+            BrowserAdapter.tabs.create({ url });
+          } else if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
             chrome.tabs.create({ url });
           } else {
             window.open(url, '_blank');
@@ -401,7 +411,10 @@
     // 2. LeetCode circular chart: strictly refers from GraphQL for official solved problem counts
     let chartCounts = null;
     try {
-      const stored = await chrome.storage.local.get(['leetcode_graphql_stats', 'leetcode_total_questions']);
+      const storage = (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.storage)
+        ? BrowserAdapter.storage
+        : (typeof chrome !== 'undefined' ? chrome.storage.local : null);
+      const stored = storage ? await storage.get(['leetcode_graphql_stats', 'leetcode_total_questions']) : null;
       if (stored?.leetcode_graphql_stats) {
         chartCounts = stored.leetcode_graphql_stats;
       }
@@ -434,11 +447,15 @@
   // Resilient Background Messaging
   // ==========================================
   function sendBackgroundMessage(message, retries = 2) {
+    if (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.runtime) {
+      return BrowserAdapter.runtime.sendMessage(message, { retries, retryDelay: 300 });
+    }
     return new Promise((resolve, reject) => {
       const send = (attemptsLeft) => {
         try {
-          chrome.runtime.sendMessage(message, (res) => {
-            const err = chrome.runtime.lastError;
+          const api = typeof browser !== 'undefined' ? browser : chrome;
+          api.runtime.sendMessage(message, (res) => {
+            const err = api.runtime.lastError;
             if (err) {
               if (attemptsLeft > 0 && err.message && err.message.includes('Could not establish connection')) {
                 setTimeout(() => send(attemptsLeft - 1), 300);
@@ -971,21 +988,28 @@
   }
 
   // Real-time UI updates when queue or settings change in background
-  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'local') {
-        if (changes['leetcode_backup_queue']) {
-          refreshHomeView();
-          refreshRecentView();
-        }
-        if (changes['leetcode_backup_settings']) {
-          updateSyncStatusUI();
-        }
-        if (changes['leetcode_backup_last_sync']) {
-          updateLastSyncUI();
-        }
+  const storageListener = (changes, area) => {
+    if (area === 'local') {
+      if (changes['leetcode_backup_queue']) {
+        refreshHomeView();
+        refreshRecentView();
       }
-    });
+      if (changes['leetcode_backup_settings']) {
+        updateSyncStatusUI();
+      }
+      if (changes['leetcode_backup_last_sync']) {
+        updateLastSyncUI();
+      }
+    }
+  };
+
+  if (typeof BrowserAdapter !== 'undefined' && BrowserAdapter.storage) {
+    BrowserAdapter.storage.onChanged(storageListener);
+  } else {
+    const api = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+    if (api && api.storage && api.storage.onChanged) {
+      api.storage.onChanged.addListener(storageListener);
+    }
   }
 
   if (document.readyState === 'loading') {

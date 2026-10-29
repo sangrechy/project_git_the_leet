@@ -3,6 +3,12 @@
   "name": "git the leet",
   "version": "1.0.0",
   "description": "Automatically backs up your accepted LeetCode practice submissions to your own GitHub repository.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "git-the-leet@sangrechy.github.io",
+      "strict_min_version": "109.0"
+    }
+  },
   "permissions": [
     "storage"
   ],
@@ -12,7 +18,13 @@
     "https://api.github.com/*"
   ],
   "background": {
-    "service_worker": "src/background.js"
+    "service_worker": "src/background.js",
+    "scripts": [
+      "src/platform/browser-adapter.js",
+      "src/queue.js",
+      "src/github-uploader.js",
+      "src/background.js"
+    ]
   },
   "action": {
     "default_popup": "src/popup/popup.html",
@@ -72,6 +84,7 @@
         "https://leetcode.cn/contests"
       ],
       "js": [
+        "src/platform/browser-adapter.js",
         "src/contest-guard.js",
         "src/submission-reader.js",
         "src/queue.js",
@@ -79,6 +92,17 @@
         "src/content.js"
       ],
       "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/interceptor.js"
+      ],
+      "matches": [
+        "https://leetcode.com/*",
+        "https://leetcode.cn/*"
+      ]
     }
   ]
 }
