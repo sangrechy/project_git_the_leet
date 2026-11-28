@@ -50,9 +50,11 @@ English
 | Asset | Dimensions | Status | Filename |
 |-------|-----------|--------|----------|
 | Store Icon [REQUIRED] | 128×128 PNG | ✅ Ready | `icons/icon-128.png` |
-| Screenshot 1 [REQUIRED] | 1280×800 or 640×400 | ⬜ Pending capture | `assets/screenshot-queue.png` |
-| Screenshot 2 [RECOMMENDED] | 1280×800 or 640×400 | ⬜ Pending capture | `assets/screenshot-settings.png` |
-| Screenshot 3 [RECOMMENDED] | 1280×800 or 640×400 | ⬜ Pending capture | `assets/screenshot-backfill.png` |
+| Store Banner / Marquee | 1280×640 PNG | ✅ Ready | `assets/banner.png` |
+| Screenshot 1 [REQUIRED] | 360×440 (or 640×400) | ✅ Ready | `assets/screenshot-home.png` / `assets/screenshot-queue.png` |
+| Screenshot 2 [RECOMMENDED] | 360×440 (or 640×400) | ✅ Ready | `assets/screenshot-recent.png` |
+| Screenshot 3 [RECOMMENDED] | 360×440 (or 640×400) | ✅ Ready | `assets/screenshot-backfill.png` |
+| Screenshot 4 [RECOMMENDED] | 360×440 (or 640×400) | ✅ Ready | `assets/screenshot-settings.png` |
 
 ---
 
