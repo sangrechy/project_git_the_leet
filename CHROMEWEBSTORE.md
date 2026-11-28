@@ -55,6 +55,7 @@ English
 | Screenshot 2 [RECOMMENDED] | 360×440 (or 640×400) | ✅ Ready | `assets/screenshot-recent.png` |
 | Screenshot 3 [RECOMMENDED] | 360×440 (or 640×400) | ✅ Ready | `assets/screenshot-backfill.png` |
 | Screenshot 4 [RECOMMENDED] | 360×440 (or 640×400) | ✅ Ready | `assets/screenshot-settings.png` |
+| In-Browser View | 1024×576 PNG | ✅ Ready | `assets/screenshot-in-browser.png` |
 
 ---
 

@@ -52,6 +52,12 @@ Built with an authentic neumorphic (Soft UI) interface and a decoupled universal
     </td>
   </tr>
 </table>
+
+<br>
+
+<p><strong>🌐 Live In-Browser Execution (Chrome Toolbar)</strong></p>
+<img src="assets/screenshot-in-browser.png" alt="git the leet running in Google Chrome" width="560">
+
 </div>
 
 ---
@@ -78,7 +84,8 @@ project_git_the_leet/
 │   ├── screenshot-home.png
 │   ├── screenshot-recent.png
 │   ├── screenshot-backfill.png
-│   └── screenshot-settings.png
+│   ├── screenshot-settings.png
+│   └── screenshot-in-browser.png
 ├── icons/                     # Extension mascot & UI icons (16 to 256px)
 ├── res/                       # Chibi Jane animated mascots & assets
 ├── scripts/
